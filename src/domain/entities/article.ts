@@ -1,4 +1,5 @@
 import type { AdBannerData } from "@/domain/entities/banner";
+import type { ClassifiedBusiness } from "@/domain/entities/classified-business";
 
 export type ArticleStatus = "published" | "draft";
 
@@ -91,5 +92,6 @@ export interface PortalHomeData {
   }>;
   leaderboardBanner?: AdBannerData | null;
   sidebarBanners?: AdBannerData[];
+  featuredClassifieds?: ClassifiedBusiness[];
 }
 

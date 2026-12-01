@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { articleRepository } from "@/infrastructure/repositories/article-repository";
+import { classifiedBusinessRepository } from "@/infrastructure/repositories/classified-business-repository";
 import {
   createSupabasePublicClient,
   isMissingTableError,
@@ -22,10 +23,14 @@ export async function GET() {
       throw new Error(error.message || "Erro ao consultar Supabase.");
     }
 
-    const stats = await articleRepository.getStats();
+    const [stats, classifiedsReady] = await Promise.all([
+      articleRepository.getStats(),
+      classifiedBusinessRepository.isTableReady(),
+    ]);
     return NextResponse.json({
       status: "ok",
       provider: "supabase",
+      classifiedsReady,
       timestamp: new Date().toISOString(),
       stats,
     });

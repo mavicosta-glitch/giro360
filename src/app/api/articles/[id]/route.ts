@@ -46,14 +46,20 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       );
     }
 
+    const previous = await articleRepository.findById(id, session.accessToken);
     const updated = await articleRepository.update(
       parsed.data,
       session.accessToken
     );
-    revalidatePortalCache([
+    const pathsToRevalidate = new Set([
       `/noticia/${updated.slug}`,
       `/categoria/${updated.categorySlug}`,
     ]);
+    if (previous) {
+      pathsToRevalidate.add(`/noticia/${previous.slug}`);
+      pathsToRevalidate.add(`/categoria/${previous.categorySlug}`);
+    }
+    revalidatePortalCache(Array.from(pathsToRevalidate));
     return NextResponse.json({ article: updated });
   } catch (error) {
     return NextResponse.json(
@@ -93,7 +99,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
         error:
           error instanceof Error ? error.message : "Erro ao excluir notícia.",
       },
-      { status: 404 }
+      { status: 400 }
     );
   }
 }

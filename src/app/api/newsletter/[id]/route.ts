@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidatePortalCache } from "@/application/actions/revalidate-portal";
 import { newsletterRepository } from "@/infrastructure/repositories/newsletter-repository";
 import { getAdminSessionContext } from "@/infrastructure/supabase/auth-cookies";
 
@@ -18,6 +19,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
   try {
     await newsletterRepository.delete(id, session.accessToken);
+    revalidatePortalCache();
     return NextResponse.json({ deleted: true, id });
   } catch (error) {
     return NextResponse.json(

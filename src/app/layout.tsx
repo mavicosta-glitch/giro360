@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     template: "%s | Foco Bahia",
   },
   description:
-    "Portal de notícias regional de alta performance com cobertura completa da Bahia, Salvador, agronegócio, economia, esportes, cultura e segurança.",
+    "Notícias de Salvador, Bahia, Brasil e mundo: economia, esportes, agronegócio, cultura, segurança e classificados regionais.",
   keywords: [
     "notícias da Bahia",
     "Salvador",

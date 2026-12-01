@@ -36,7 +36,7 @@ export class PortalService {
   }
 
   async getHomeData(): Promise<PortalHomeData> {
-    const [allCategories, published, mostRead, activeBanners] =
+    const [allCategories, published, mostRead, activeBanners, activeClassifieds] =
       await Promise.all([
         categoryRepository.findAll(),
         articleRepository.findAll({
@@ -50,6 +50,7 @@ export class PortalService {
           orderBy: "views",
         }),
         bannerRepository.findAll({ activeOnly: true }),
+        classifiedBusinessRepository.findAll({ activeOnly: true }),
       ]);
 
     const menuCategories = allCategories
@@ -131,6 +132,7 @@ export class PortalService {
       menuCategories,
       leaderboardBanner,
       sidebarBanners,
+      featuredClassifieds: activeClassifieds.slice(0, 3),
     };
   }
 
@@ -143,6 +145,9 @@ export class PortalService {
     mostRead: Article[];
     menuCategories: Awaited<ReturnType<PortalService["getMenuCategories"]>>;
     sidebarBanners: Awaited<ReturnType<typeof bannerRepository.findAll>>;
+    featuredClassifieds: Awaited<
+      ReturnType<typeof classifiedBusinessRepository.findAll>
+    >;
   } | null> {
     const article = await articleRepository.findBySlug(slug);
     if (!article || article.status !== "published") {
@@ -154,22 +159,29 @@ export class PortalService {
       article.views += 1;
     }
 
-    const [sameCatRaw, recentRaw, mostRead, menuCategories, activeBanners] =
-      await Promise.all([
-        articleRepository.findAll({
-          status: "published",
-          categoryId: article.categoryId,
-          limit: 5,
-        }),
-        articleRepository.findAll({ status: "published", limit: 6 }),
-        articleRepository.findAll({
-          status: "published",
-          limit: 5,
-          orderBy: "views",
-        }),
-        this.getMenuCategories(),
-        bannerRepository.findAll({ activeOnly: true }),
-      ]);
+    const [
+      sameCatRaw,
+      recentRaw,
+      mostRead,
+      menuCategories,
+      activeBanners,
+      activeClassifieds,
+    ] = await Promise.all([
+      articleRepository.findAll({
+        status: "published",
+        categoryId: article.categoryId,
+        limit: 5,
+      }),
+      articleRepository.findAll({ status: "published", limit: 6 }),
+      articleRepository.findAll({
+        status: "published",
+        limit: 5,
+        orderBy: "views",
+      }),
+      this.getMenuCategories(),
+      bannerRepository.findAll({ activeOnly: true }),
+      classifiedBusinessRepository.findAll({ activeOnly: true }),
+    ]);
 
     const sameCategory = sameCatRaw.filter((item) => item.id !== article.id);
     const fallbackRelated =
@@ -192,6 +204,7 @@ export class PortalService {
       mostRead,
       menuCategories,
       sidebarBanners,
+      featuredClassifieds: activeClassifieds.slice(0, 3),
     };
   }
 
@@ -201,26 +214,35 @@ export class PortalService {
     mostRead: Article[];
     menuCategories: Awaited<ReturnType<PortalService["getMenuCategories"]>>;
     sidebarBanners: Awaited<ReturnType<typeof bannerRepository.findAll>>;
+    featuredClassifieds: Awaited<
+      ReturnType<typeof classifiedBusinessRepository.findAll>
+    >;
   } | null> {
     const category = await categoryRepository.findBySlug(slug);
     if (!category) return null;
 
-    const [articles, mostRead, menuCategories, activeBanners] =
-      await Promise.all([
-        articleRepository.findAll({
-          status: "published",
-          categoryId: category.id,
-          limit: 40,
-          orderBy: "publishedAt",
-        }),
-        articleRepository.findAll({
-          status: "published",
-          limit: 5,
-          orderBy: "views",
-        }),
-        this.getMenuCategories(),
-        bannerRepository.findAll({ activeOnly: true }),
-      ]);
+    const [
+      articles,
+      mostRead,
+      menuCategories,
+      activeBanners,
+      activeClassifieds,
+    ] = await Promise.all([
+      articleRepository.findAll({
+        status: "published",
+        categoryId: category.id,
+        limit: 40,
+        orderBy: "publishedAt",
+      }),
+      articleRepository.findAll({
+        status: "published",
+        limit: 5,
+        orderBy: "views",
+      }),
+      this.getMenuCategories(),
+      bannerRepository.findAll({ activeOnly: true }),
+      classifiedBusinessRepository.findAll({ activeOnly: true }),
+    ]);
 
     return {
       category,
@@ -228,6 +250,7 @@ export class PortalService {
       mostRead,
       menuCategories,
       sidebarBanners: activeBanners.filter((b) => b.variant !== "leaderboard"),
+      featuredClassifieds: activeClassifieds.slice(0, 3),
     };
   }
 

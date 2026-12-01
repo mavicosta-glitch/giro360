@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Newspaper } from "lucide-react";
 import type { PortalHomeData } from "@/domain/entities/article";
-import type { AdBannerData } from "@/domain/entities/banner";
 import { AdBanner } from "@/components/portal/AdBanner";
 import { HeroSection } from "@/components/portal/HeroSection";
 import { NewsCard } from "@/components/portal/NewsCard";
@@ -11,23 +10,10 @@ interface NewsGridProps {
   data: PortalHomeData;
 }
 
-const LEADERBOARD_BANNER: AdBannerData = {
-  id: "salvador-leaderboard",
-  advertiser: "Salvador Prefeitura",
-  headline: "E muito mais!",
-  subheadline: "Obras, mobilidade e serviços em toda a capital",
-  badgeText: "Campanha Institucional",
-  ctaLabel: "Conheça as ações",
-  href: "/categoria/bahia",
-  variant: "leaderboard",
-  theme: "salvador-blue",
-};
-
 /**
  * Grid Principal Editorial (NewsGrid):
- * - Layout assimétrico inspirado nos grandes portais regionais brasileiros.
- * - Coluna editorial principal (8/12) com banner horizontal, Hero + Destaques secundários e editorias.
- * - Barra lateral (4/12) com mídia institucional, Mais Lidas e widgets regionais.
+ * - Coluna editorial principal (8/12) com banner ativo, Hero + destaques secundários e blocos por editoria.
+ * - Barra lateral (4/12) com banners cadastrados, Mais Lidas, Classificados e newsletter.
  */
 export function NewsGrid({ data }: NewsGridProps) {
   const {
@@ -39,10 +25,10 @@ export function NewsGrid({ data }: NewsGridProps) {
     menuCategories,
     leaderboardBanner,
     sidebarBanners,
+    featuredClassifieds,
   } = data;
 
   const recentFeed = latestNews.slice(0, 6);
-  const topBanner = leaderboardBanner ?? LEADERBOARD_BANNER;
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 pb-12 sm:px-6">
@@ -50,25 +36,25 @@ export function NewsGrid({ data }: NewsGridProps) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Coluna Editorial Esquerda / Centro (8/12) */}
         <div className="space-y-8 lg:col-span-8">
-          {/* Banner Leaderboard Superior alinhado ao layout de referência */}
-          <AdBanner banner={topBanner} />
+          {/* Banner Horizontal Superior (exibido quando cadastrado e ativo) */}
+          {leaderboardBanner && <AdBanner banner={leaderboardBanner} />}
 
           {/* Bloco Hero + Coluna Secundária */}
           <section aria-label="Manchete principal e destaques">
             <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
               {!heroArticle && secondaryFeatured.length === 0 && (
-                <div className="md:col-span-12 rounded-md border border-[#123B50]/15 bg-[#EAF0F2] p-6 text-center">
+                <div className="md:col-span-12 rounded-sm border border-[#123B50]/15 bg-[#EAF0F2] p-8 text-center">
                   <h1 className="font-display text-lg font-black text-[#123B50]">
-                    Portal conectado ao Supabase — aguardando conteúdo inicial
+                    Em breve novas reportagens na capa
                   </h1>
                   <p className="mt-1.5 text-sm text-[#263746]">
-                    Execute o script <code className="rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-[#123B50]">supabase/schema.sql</code> no Supabase SQL Editor para carregar as editorias e reportagens iniciais ou acesse o painel editorial.
+                    A equipe do Foco Bahia está atualizando as notícias do dia. Enquanto isso, conheça nosso guia de classificados.
                   </p>
                   <Link
-                    href="/admin"
+                    href="/classificados"
                     className="mt-4 inline-flex items-center gap-2 rounded-md bg-[#123B50] px-4 py-2 text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-[#263746]"
                   >
-                    Abrir Painel Admin
+                    Ver Classificados
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </div>
@@ -210,6 +196,7 @@ export function NewsGrid({ data }: NewsGridProps) {
             mostRead={mostRead}
             categories={menuCategories}
             banners={sidebarBanners}
+            featuredClassifieds={featuredClassifieds}
             showTopBanner
           />
         </div>

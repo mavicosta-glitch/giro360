@@ -51,11 +51,19 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       );
     }
 
+    const previous = await classifiedBusinessRepository.findById(
+      id,
+      session.accessToken
+    );
     const classified = await classifiedBusinessRepository.update(
       parsed.data,
       session.accessToken
     );
-    revalidatePortalCache([`/classificados/${classified.slug}`]);
+    const paths = new Set([`/classificados/${classified.slug}`]);
+    if (previous) {
+      paths.add(`/classificados/${previous.slug}`);
+    }
+    revalidatePortalCache(Array.from(paths));
     return NextResponse.json({ classified });
   } catch (error) {
     return NextResponse.json(
@@ -81,8 +89,14 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
 
   const { id } = await context.params;
   try {
+    const existing = await classifiedBusinessRepository.findById(
+      id,
+      session.accessToken
+    );
     await classifiedBusinessRepository.delete(id, session.accessToken);
-    revalidatePortalCache();
+    revalidatePortalCache(
+      existing ? [`/classificados/${existing.slug}`] : []
+    );
     return NextResponse.json({ deleted: true, id });
   } catch (error) {
     return NextResponse.json(

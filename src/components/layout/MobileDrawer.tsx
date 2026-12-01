@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   ChevronRight,
   Home,
-  LayoutDashboard,
   Search,
   Store,
   X,
@@ -190,16 +189,9 @@ export function MobileDrawer({
           </ul>
         </nav>
 
-        {/* Ação Painel Administrativo */}
-        <div className="border-t border-[#123B50]/10 bg-[#EAF0F2] p-4">
-          <Link
-            href="/admin"
-            onClick={onClose}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#123B50] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#263746]"
-          >
-            <LayoutDashboard className="h-4 w-4 text-[#D6A843]" aria-hidden="true" />
-            Painel Administrativo
-          </Link>
+        {/* Rodapé do Menu */}
+        <div className="border-t border-[#123B50]/10 bg-[#EAF0F2] px-4 py-3 text-center text-[11px] font-medium text-[#263746]/75">
+          Foco Bahia • Salvador, BA
         </div>
       </aside>
     </div>

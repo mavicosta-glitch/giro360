@@ -185,7 +185,7 @@ export function ClassifiedsDirectoryClient({
               Empresas em Destaque
             </h2>
             <span className="text-xs font-semibold text-[#263746]/70">
-              Banners & Vitrine Premium
+              Destaques da Bahia
             </span>
           </div>
 
@@ -331,7 +331,7 @@ export function ClassifiedsDirectoryClient({
             className="flex items-center gap-2 font-display text-lg font-black uppercase tracking-tight text-[#123B50]"
           >
             <Store className="h-5 w-5 text-[#D6A843]" aria-hidden="true" />
-            Guia Completo de Empresas & Serviços
+            Empresas & Serviços
           </h2>
           <span className="text-xs font-semibold text-[#263746]/70">
             Produtos, fotos e localização
@@ -348,7 +348,7 @@ export function ClassifiedsDirectoryClient({
             </p>
             <p className="mt-1 max-w-md text-xs text-[#263746]/75">
               {businesses.length === 0
-                ? "Cadastre empresas com banners, fotos, produtos e localização no Painel Administrativo."
+                ? "Em breve novas empresas e serviços da Bahia estarão disponíveis por aqui."
                 : "Tente buscar por outro termo, segmento ou limpar os filtros."}
             </p>
           </div>

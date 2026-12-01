@@ -10,6 +10,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   ArrowLeft,
   BellRing,
   CheckCircle2,
@@ -94,12 +95,23 @@ export function AdminDashboard({
   const [modalError, setModalError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
+    setErrorToast(null);
     setToast(msg);
     window.setTimeout(() => {
       setToast((curr) => (curr === msg ? null : curr));
     }, 4000);
+  };
+
+  const showErrorToast = (err: unknown, fallback: string) => {
+    const msg = err instanceof Error ? err.message : fallback;
+    setToast(null);
+    setErrorToast(msg);
+    window.setTimeout(() => {
+      setErrorToast((curr) => (curr === msg ? null : curr));
+    }, 6000);
   };
 
   const articlesQuery = useQuery<{ articles: Article[]; stats: AdminStats }>({
@@ -241,6 +253,7 @@ export function AdminDashboard({
       await invalidateAll();
       showToast(message);
     },
+    onError: (err) => showErrorToast(err, "Falha ao atualizar notícia."),
   });
 
   const deleteArticleMutation = useMutation({
@@ -252,7 +265,11 @@ export function AdminDashboard({
     onSuccess: async () => {
       setConfirmDeleteId(null);
       await invalidateAll();
-      showToast("Notícia removida do Supabase.");
+      showToast("Notícia removida com sucesso.");
+    },
+    onError: (err) => {
+      setConfirmDeleteId(null);
+      showErrorToast(err, "Erro ao excluir notícia.");
     },
   });
 
@@ -358,6 +375,7 @@ export function AdminDashboard({
       await invalidateAll();
       showToast("Inscrito removido da lista.");
     },
+    onError: (err) => showErrorToast(err, "Erro ao remover inscrito."),
   });
 
   const createClassifiedMutation = useMutation({
@@ -376,6 +394,7 @@ export function AdminDashboard({
       await invalidateAll();
       showToast("Empresa cadastrada com sucesso nos Classificados!");
     },
+    onError: (err) => showErrorToast(err, "Erro ao cadastrar empresa."),
   });
 
   const updateClassifiedMutation = useMutation({
@@ -396,6 +415,7 @@ export function AdminDashboard({
       await invalidateAll();
       showToast("Empresa atualizada nos Classificados!");
     },
+    onError: (err) => showErrorToast(err, "Erro ao atualizar empresa."),
   });
 
   const deleteClassifiedMutation = useMutation({
@@ -410,6 +430,7 @@ export function AdminDashboard({
       await invalidateAll();
       showToast("Empresa removida dos Classificados.");
     },
+    onError: (err) => showErrorToast(err, "Erro ao excluir empresa."),
   });
 
   const handleLogout = async () => {
@@ -513,6 +534,19 @@ export function AdminDashboard({
               aria-hidden="true"
             />
             <span>{toast}</span>
+          </div>
+        )}
+
+        {errorToast && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 shadow-xs"
+          >
+            <AlertTriangle
+              className="h-4 w-4 shrink-0 text-red-600"
+              aria-hidden="true"
+            />
+            <span>{errorToast}</span>
           </div>
         )}
 

@@ -99,6 +99,26 @@ export async function getAdminSessionContext(): Promise<AdminSessionContext> {
     if (!error && data.session && data.user) {
       accessToken = data.session.access_token;
       authUser = data.user;
+      // Persiste tokens rotacionados quando chamado em Route Handlers / Server Actions
+      try {
+        const isProd = process.env.NODE_ENV === "production";
+        cookieStore.set(ACCESS_COOKIE, data.session.access_token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: isProd,
+          path: "/",
+          maxAge: Math.max(data.session.expires_in ?? 3600, 3600),
+        });
+        cookieStore.set(REFRESH_COOKIE, data.session.refresh_token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: isProd,
+          path: "/",
+          maxAge: 60 * 60 * 24 * 30,
+        });
+      } catch {
+        // Server Components não permitem mutar cookies diretamente; ignorado com segurança
+      }
     }
   }
 

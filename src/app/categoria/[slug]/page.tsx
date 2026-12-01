@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, FolderOpen, PlusCircle } from "lucide-react";
+import { ChevronRight, FolderOpen, ArrowLeft } from "lucide-react";
 import { portalService } from "@/application/services/portal-service";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
@@ -31,7 +31,7 @@ export async function generateMetadata({
   const canonical = `${SITE_CONFIG.url}/categoria/${data.category.slug}`;
   const description =
     data.category.description ||
-    `Últimas notícias e reportagens da editoria ${data.category.name} no portal BA Infoco.`;
+    `Últimas notícias e reportagens da editoria ${data.category.name} no portal Foco Bahia.`;
 
   return {
     title: `${data.category.name} — Últimas Notícias`,
@@ -40,7 +40,7 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       url: canonical,
-      title: `${data.category.name} | BA Infoco`,
+      title: `${data.category.name} | Foco Bahia`,
       description,
     },
   };
@@ -53,7 +53,14 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     notFound();
   }
 
-  const { category, articles, mostRead, menuCategories, sidebarBanners } = data;
+  const {
+    category,
+    articles,
+    mostRead,
+    menuCategories,
+    sidebarBanners,
+    featuredClassifieds,
+  } = data;
 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "Home", path: "/" },
@@ -90,7 +97,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                   className="text-[11px] font-extrabold uppercase tracking-widest"
                   style={{ color: category.color }}
                 >
-                  Editoria BA Infoco
+                  Editoria Foco Bahia
                 </span>
                 <h1 className="mt-1 font-display text-2xl font-black uppercase tracking-tight text-[#123B50] sm:text-3xl">
                   {category.name}
@@ -120,14 +127,14 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                     Ainda não há matérias publicadas em {category.name}
                   </h2>
                   <p className="mt-1 max-w-md text-sm text-[#263746]/80">
-                    Você pode publicar a primeira notícia desta editoria diretamente pelo Painel Administrativo.
+                    Novas reportagens desta editoria serão publicadas em breve. Acompanhe os demais destaques na capa do portal.
                   </p>
                   <Link
-                    href="/admin"
+                    href="/"
                     className="mt-4 inline-flex items-center gap-2 rounded-md bg-[#123B50] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#263746]"
                   >
-                    <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                    Ir para o Painel Admin
+                    <ArrowLeft className="h-4 w-4 text-[#D6A843]" aria-hidden="true" />
+                    Voltar para a Capa
                   </Link>
                 </div>
               ) : (
@@ -149,6 +156,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                 mostRead={mostRead}
                 categories={menuCategories}
                 banners={sidebarBanners}
+                featuredClassifieds={featuredClassifieds}
                 showTopBanner
               />
             </div>

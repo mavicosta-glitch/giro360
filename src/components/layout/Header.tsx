@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
-  LayoutDashboard,
   Menu,
   Search,
   Store,
@@ -99,7 +98,7 @@ export function Header({ categories }: HeaderProps) {
             <Menu className="h-6 w-6 stroke-[1.8]" aria-hidden="true" />
           </button>
           <span className="hidden text-xs font-medium text-[#263746]/70 md:inline-block">
-            Salvador, Bahia • Tempo Real
+            Salvador, Bahia
           </span>
         </div>
 
@@ -108,7 +107,7 @@ export function Header({ categories }: HeaderProps) {
           <BrandLogo />
         </div>
 
-        {/* Direita: Classificados + Busca + Painel Admin */}
+        {/* Direita: Classificados + Busca */}
         <div className="flex flex-1 items-center justify-end gap-2">
           <Link
             href="/classificados"
@@ -137,16 +136,6 @@ export function Header({ categories }: HeaderProps) {
               <Search className="h-5 w-5" aria-hidden="true" />
             )}
           </button>
-
-          <Link
-            href="/admin"
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#123B50]/20 bg-[#EAF0F2] px-2.5 py-1.5 text-xs font-bold text-[#123B50] transition-colors hover:border-[#123B50] hover:bg-[#123B50] hover:text-white"
-            aria-label="Acessar Painel Administrativo"
-          >
-            <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Painel Admin</span>
-            <span className="sm:hidden">Admin</span>
-          </Link>
         </div>
       </div>
 

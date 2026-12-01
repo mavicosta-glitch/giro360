@@ -83,7 +83,14 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
     notFound();
   }
 
-  const { article, related, mostRead, menuCategories, sidebarBanners } = detail;
+  const {
+    article,
+    related,
+    mostRead,
+    menuCategories,
+    sidebarBanners,
+    featuredClassifieds,
+  } = detail;
 
   const newsArticleJsonLd = buildNewsArticleJsonLd(article);
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
@@ -344,6 +351,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                 mostRead={mostRead}
                 categories={menuCategories}
                 banners={sidebarBanners}
+                featuredClassifieds={featuredClassifieds}
                 showTopBanner
               />
             </div>

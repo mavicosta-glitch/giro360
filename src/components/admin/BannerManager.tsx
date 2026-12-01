@@ -377,7 +377,17 @@ export function BannerManager({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EAF0F2]">
-              {banners.map((b) => (
+              {banners.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-4 py-10 text-center text-xs text-[#263746]/70"
+                  >
+                    Nenhum banner cadastrado ainda. Use o formulário ao lado para criar o primeiro banner.
+                  </td>
+                </tr>
+              ) : (
+                banners.map((b) => (
                 <tr key={b.id} className="hover:bg-[#EAF0F2]/55">
                   <td className="px-4 py-3 font-mono text-xs font-bold text-[#263746]/70">
                     #{b.displayOrder ?? 0}
@@ -467,7 +477,8 @@ export function BannerManager({
                     </div>
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mail, MapPin, ShieldCheck } from "lucide-react";
+import { Mail, MapPin } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import type { MenuCategoryItem } from "@/components/layout/MobileDrawer";
 
@@ -16,7 +16,7 @@ export function Footer({ categories }: FooterProps) {
           <div className="space-y-4 md:col-span-4">
             <BrandLogo inverted />
             <p className="text-xs leading-relaxed text-[#EAF0F2]/90">
-              Portal de jornalismo regional e nacional comprometido com a informação em tempo real, apuração responsável e cobertura da Bahia, do Brasil e do mundo.
+              Notícias de Salvador, Região Metropolitana e interior da Bahia, além de cobertura de economia, esportes, cultura e guia comercial.
             </p>
             <div className="space-y-1.5 text-xs text-[#EAF0F2]/85">
               <p className="flex items-center gap-2">
@@ -81,19 +81,18 @@ export function Footer({ categories }: FooterProps) {
               </li>
               <li>
                 <Link
-                  href="/admin"
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#D6A843] hover:underline"
+                  href="/sitemap.xml"
+                  className="text-[#EAF0F2]/90 transition-colors hover:text-[#D6A843] hover:underline"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  Painel Administrativo
+                  Mapa do Site
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/sitemap.xml"
-                  className="text-[#EAF0F2]/90 transition-colors hover:text-[#D6A843] hover:underline"
+                  href="/admin"
+                  className="text-[#EAF0F2]/65 transition-colors hover:text-[#D6A843] hover:underline"
                 >
-                  Mapa do Site (XML)
+                  Área Editorial
                 </Link>
               </li>
             </ul>
@@ -102,11 +101,9 @@ export function Footer({ categories }: FooterProps) {
 
         <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-white/15 pt-6 text-[11px] text-[#EAF0F2]/75 sm:flex-row">
           <p>
-            © {new Date().getFullYear()} Foco Bahia — Jornalismo Digital de Alta Performance.
+            © {new Date().getFullYear()} Foco Bahia. Todos os direitos reservados.
           </p>
-          <p>
-            Arquitetura Next.js App Router • Acessibilidade WCAG AA • Schema.org NewsArticle
-          </p>
+          <p>Salvador, Bahia • Jornalismo regional e classificados</p>
         </div>
       </div>
     </footer>
