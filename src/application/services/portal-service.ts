@@ -3,6 +3,7 @@ import type { Category } from "@/domain/entities/category";
 import { articleRepository } from "@/infrastructure/repositories/article-repository";
 import { bannerRepository } from "@/infrastructure/repositories/banner-repository";
 import { categoryRepository } from "@/infrastructure/repositories/category-repository";
+import { classifiedBusinessRepository } from "@/infrastructure/repositories/classified-business-repository";
 import { newsletterRepository } from "@/infrastructure/repositories/newsletter-repository";
 
 export const PORTAL_CACHE_TAG = "portal-content";
@@ -243,22 +244,72 @@ export class PortalService {
     });
   }
 
+  async getClassifiedsPageData() {
+    const [menuCategories, businesses] = await Promise.all([
+      this.getMenuCategories(),
+      classifiedBusinessRepository.findAll({ activeOnly: true }),
+    ]);
+
+    return {
+      menuCategories,
+      businesses,
+    };
+  }
+
+  async getClassifiedDetailPageData(slug: string, incrementView = true) {
+    const business = await classifiedBusinessRepository.findBySlug(slug);
+    if (!business || !business.isActive) return null;
+
+    if (incrementView) {
+      await classifiedBusinessRepository.incrementViewsBySlug(business.slug);
+      business.views += 1;
+    }
+
+    const [menuCategories, allActive] = await Promise.all([
+      this.getMenuCategories(),
+      classifiedBusinessRepository.findAll({ activeOnly: true }),
+    ]);
+
+    const sameSegment = allActive.filter(
+      (item) => item.id !== business.id && item.segment === business.segment
+    );
+    const others = allActive.filter(
+      (item) => item.id !== business.id && item.segment !== business.segment
+    );
+    const related = [...sameSegment, ...others].slice(0, 3);
+
+    return {
+      business,
+      related,
+      menuCategories,
+    };
+  }
+
   async getAdminDashboardData(accessToken?: string) {
-    const [articles, categories, banners, subscribers, stats] =
-      await Promise.all([
-        articleRepository.findAll(
-          {
-            status: "all",
-            limit: 200,
-            orderBy: "updatedAt",
-          },
-          accessToken
-        ),
-        categoryRepository.findAll({ includeCounts: true }, accessToken),
-        bannerRepository.findAll(undefined, accessToken),
-        newsletterRepository.findAll(accessToken),
-        articleRepository.getStats(accessToken),
-      ]);
+    const [
+      articles,
+      categories,
+      banners,
+      subscribers,
+      stats,
+      classifieds,
+      classifiedsTableReady,
+    ] = await Promise.all([
+      articleRepository.findAll(
+        {
+          status: "all",
+          limit: 200,
+          orderBy: "updatedAt",
+        },
+        accessToken
+      ),
+      categoryRepository.findAll({ includeCounts: true }, accessToken),
+      bannerRepository.findAll(undefined, accessToken),
+      newsletterRepository.findAll(accessToken),
+      articleRepository.getStats(accessToken),
+      classifiedBusinessRepository.findAll(undefined, accessToken),
+      classifiedBusinessRepository.isTableReady(accessToken),
+    ]);
 
     return {
       articles,
@@ -266,6 +317,8 @@ export class PortalService {
       banners,
       subscribers,
       stats,
+      classifieds,
+      classifiedsTableReady,
     };
   }
 }

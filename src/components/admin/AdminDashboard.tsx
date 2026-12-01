@@ -25,16 +25,19 @@ import {
   Radio,
   Search,
   Star,
+  Store,
   Trash2,
 } from "lucide-react";
 import type { Article } from "@/domain/entities/article";
 import type { AdBannerData } from "@/domain/entities/banner";
 import type { Category } from "@/domain/entities/category";
+import type { ClassifiedBusiness } from "@/domain/entities/classified-business";
 import type { NewsletterSubscriber } from "@/domain/entities/newsletter";
 import type {
   CreateArticleInput,
   CreateBannerInput,
   CreateCategoryInput,
+  CreateClassifiedBusinessInput,
 } from "@/domain/validation/schemas";
 import {
   AdminStatsCards,
@@ -43,6 +46,7 @@ import {
 import { ArticleFormModal } from "@/components/admin/ArticleFormModal";
 import { BannerManager } from "@/components/admin/BannerManager";
 import { CategoryManager } from "@/components/admin/CategoryManager";
+import { ClassifiedBusinessManager } from "@/components/admin/ClassifiedBusinessManager";
 import { SubscriberManager } from "@/components/admin/SubscriberManager";
 import { getContrastTextColor } from "@/lib/palette";
 import { formatNumberPtBr, formatPtBrDateTime } from "@/lib/formatters";
@@ -52,17 +56,26 @@ interface AdminDashboardProps {
   initialCategories: Category[];
   initialBanners: AdBannerData[];
   initialSubscribers: NewsletterSubscriber[];
+  initialClassifieds: ClassifiedBusiness[];
+  classifiedsTableReady: boolean;
   initialStats: AdminStats;
   adminEmail?: string;
 }
 
-type ActiveTab = "articles" | "categories" | "banners" | "subscribers";
+type ActiveTab =
+  | "articles"
+  | "categories"
+  | "banners"
+  | "classifieds"
+  | "subscribers";
 
 export function AdminDashboard({
   initialArticles,
   initialCategories,
   initialBanners,
   initialSubscribers,
+  initialClassifieds,
+  classifiedsTableReady,
   initialStats,
   adminEmail,
 }: AdminDashboardProps) {
@@ -131,11 +144,32 @@ export function AdminDashboard({
     initialData: { subscribers: initialSubscribers },
   });
 
+  const classifiedsQuery = useQuery<{
+    classifieds: ClassifiedBusiness[];
+    tableReady: boolean;
+  }>({
+    queryKey: ["admin-classifieds"],
+    queryFn: async () => {
+      const res = await fetch("/api/classifieds");
+      if (!res.ok) throw new Error("Falha ao carregar empresas dos classificados.");
+      return (await res.json()) as {
+        classifieds: ClassifiedBusiness[];
+        tableReady: boolean;
+      };
+    },
+    initialData: {
+      classifieds: initialClassifieds,
+      tableReady: classifiedsTableReady,
+    },
+  });
+
   const articles = articlesQuery.data.articles;
   const stats = articlesQuery.data.stats;
   const categories = categoriesQuery.data.categories;
   const banners = bannersQuery.data.banners;
   const subscribers = subscribersQuery.data.subscribers;
+  const classifieds = classifiedsQuery.data.classifieds;
+  const isClassifiedsTableReady = classifiedsQuery.data.tableReady;
 
   const invalidateAll = async () => {
     await Promise.all([
@@ -143,6 +177,7 @@ export function AdminDashboard({
       queryClient.invalidateQueries({ queryKey: ["admin-categories"] }),
       queryClient.invalidateQueries({ queryKey: ["admin-banners"] }),
       queryClient.invalidateQueries({ queryKey: ["admin-subscribers"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-classifieds"] }),
       queryClient.invalidateQueries({ queryKey: ["breaking-news-ticker"] }),
     ]);
     router.refresh();
@@ -325,6 +360,58 @@ export function AdminDashboard({
     },
   });
 
+  const createClassifiedMutation = useMutation({
+    mutationFn: async (payload: CreateClassifiedBusinessInput) => {
+      const res = await fetch("/api/classifieds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Erro ao cadastrar empresa.");
+      }
+    },
+    onSuccess: async () => {
+      await invalidateAll();
+      showToast("Empresa cadastrada com sucesso nos Classificados!");
+    },
+  });
+
+  const updateClassifiedMutation = useMutation({
+    mutationFn: async (
+      payload: Partial<CreateClassifiedBusinessInput> & { id: string }
+    ) => {
+      const res = await fetch(`/api/classifieds/${payload.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Erro ao atualizar empresa.");
+      }
+    },
+    onSuccess: async () => {
+      await invalidateAll();
+      showToast("Empresa atualizada nos Classificados!");
+    },
+  });
+
+  const deleteClassifiedMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/classifieds/${id}`, { method: "DELETE" });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Erro ao excluir empresa.");
+      }
+    },
+    onSuccess: async () => {
+      await invalidateAll();
+      showToast("Empresa removida dos Classificados.");
+    },
+  });
+
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     router.refresh();
@@ -479,6 +566,21 @@ export function AdminDashboard({
           >
             <Megaphone className="h-4 w-4" aria-hidden="true" />
             Banners ({banners.length})
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "classifieds"}
+            onClick={() => setActiveTab("classifieds")}
+            className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-bold transition ${
+              activeTab === "classifieds"
+                ? "bg-[#123B50] text-[#D6A843] shadow-xs"
+                : "bg-white text-[#263746] hover:bg-white/80 hover:text-[#123B50]"
+            }`}
+          >
+            <Store className="h-4 w-4" aria-hidden="true" />
+            Classificados ({classifieds.length})
           </button>
 
           <button
@@ -818,6 +920,21 @@ export function AdminDashboard({
             onCreate={(payload) => createBannerMutation.mutateAsync(payload)}
             onUpdate={(payload) => updateBannerMutation.mutateAsync(payload)}
             onDelete={(id) => deleteBannerMutation.mutateAsync(id)}
+          />
+        )}
+
+        {activeTab === "classifieds" && (
+          <ClassifiedBusinessManager
+            businesses={classifieds}
+            tableReady={isClassifiedsTableReady}
+            isMutating={
+              createClassifiedMutation.isPending ||
+              updateClassifiedMutation.isPending ||
+              deleteClassifiedMutation.isPending
+            }
+            onCreate={(payload) => createClassifiedMutation.mutateAsync(payload)}
+            onUpdate={(payload) => updateClassifiedMutation.mutateAsync(payload)}
+            onDelete={(id) => deleteClassifiedMutation.mutateAsync(id)}
           />
         )}
 

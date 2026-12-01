@@ -1159,3 +1159,93 @@ SET title = EXCLUDED.title,
     summary = EXCLUDED.summary,
     content = EXCLUDED.content,
     display_order = EXCLUDED.display_order;
+
+
+-- ============================================================================
+-- 8. CLASSIFICADOS & GUIA COMERCIAL FOCO BAHIA (EMPRESAS, BANNERS, FOTOS, PRODUTOS E LOCALIZAÇÃO)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.classified_businesses (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  slug text NOT NULL UNIQUE,
+  segment text NOT NULL,
+  tagline text NOT NULL DEFAULT '',
+  description text NOT NULL DEFAULT '',
+  banner_image text NOT NULL,
+  logo_image text NOT NULL DEFAULT '',
+  gallery_images text[] NOT NULL DEFAULT '{}',
+  products jsonb NOT NULL DEFAULT '[]'::jsonb,
+  address text NOT NULL DEFAULT '',
+  neighborhood text NOT NULL DEFAULT '',
+  city text NOT NULL DEFAULT 'Salvador',
+  state text NOT NULL DEFAULT 'BA',
+  zip_code text NOT NULL DEFAULT '',
+  maps_url text NOT NULL DEFAULT '',
+  latitude double precision,
+  longitude double precision,
+  phone text NOT NULL DEFAULT '',
+  whatsapp text NOT NULL DEFAULT '',
+  website text NOT NULL DEFAULT '',
+  instagram text NOT NULL DEFAULT '',
+  opening_hours text NOT NULL DEFAULT '',
+  is_featured boolean NOT NULL DEFAULT false,
+  is_active boolean NOT NULL DEFAULT true,
+  display_order integer NOT NULL DEFAULT 0,
+  views bigint NOT NULL DEFAULT 0 CHECK (views >= 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_classified_active_order
+  ON public.classified_businesses (is_active, is_featured DESC, display_order ASC, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_classified_segment_city
+  ON public.classified_businesses (segment, city);
+
+DROP TRIGGER IF EXISTS trg_classified_businesses_updated_at ON public.classified_businesses;
+CREATE TRIGGER trg_classified_businesses_updated_at
+  BEFORE UPDATE ON public.classified_businesses
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+CREATE OR REPLACE FUNCTION public.increment_classified_views(target_slug text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE public.classified_businesses
+  SET views = views + 1
+  WHERE slug = target_slug AND is_active = true;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.increment_classified_views(text) TO anon, authenticated;
+
+ALTER TABLE public.classified_businesses ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "classifieds_public_read_active" ON public.classified_businesses;
+CREATE POLICY "classifieds_public_read_active"
+  ON public.classified_businesses FOR SELECT
+  TO anon, authenticated
+  USING (is_active = true OR public.is_admin());
+
+DROP POLICY IF EXISTS "classifieds_admin_insert" ON public.classified_businesses;
+CREATE POLICY "classifieds_admin_insert"
+  ON public.classified_businesses FOR INSERT
+  TO authenticated
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "classifieds_admin_update" ON public.classified_businesses;
+CREATE POLICY "classifieds_admin_update"
+  ON public.classified_businesses FOR UPDATE
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "classifieds_admin_delete" ON public.classified_businesses;
+CREATE POLICY "classifieds_admin_delete"
+  ON public.classified_businesses FOR DELETE
+  TO authenticated
+  USING (public.is_admin());

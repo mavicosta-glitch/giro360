@@ -48,8 +48,15 @@ export default async function AdminPage() {
     );
   }
 
-  const { articles, categories, banners, subscribers, stats } =
-    await portalService.getAdminDashboardData(session.accessToken);
+  const {
+    articles,
+    categories,
+    banners,
+    subscribers,
+    classifieds,
+    classifiedsTableReady,
+    stats,
+  } = await portalService.getAdminDashboardData(session.accessToken);
 
   return (
     <div id="conteudo-principal">
@@ -58,6 +65,8 @@ export default async function AdminPage() {
         initialCategories={categories}
         initialBanners={banners}
         initialSubscribers={subscribers}
+        initialClassifieds={classifieds}
+        classifiedsTableReady={classifiedsTableReady}
         initialStats={stats}
         adminEmail={session.user?.email}
       />

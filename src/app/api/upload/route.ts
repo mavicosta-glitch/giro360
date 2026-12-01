@@ -53,7 +53,12 @@ export async function POST(request: NextRequest) {
     }
 
     const rawFolder = formData.get("folder");
-    const folder = rawFolder === "gallery" ? "gallery" : "covers";
+    const folder =
+      rawFolder === "gallery"
+        ? "gallery"
+        : rawFolder === "classifieds"
+          ? "classifieds"
+          : "covers";
 
     const filename = `${folder}/news-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
     const buffer = Buffer.from(await file.arrayBuffer());

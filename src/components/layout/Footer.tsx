@@ -65,6 +65,14 @@ export function Footer({ categories }: FooterProps) {
               </li>
               <li>
                 <Link
+                  href="/classificados"
+                  className="font-semibold text-[#D6A843] transition-colors hover:underline"
+                >
+                  Classificados & Guia Comercial
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/busca"
                   className="text-[#EAF0F2]/90 transition-colors hover:text-[#D6A843] hover:underline"
                 >

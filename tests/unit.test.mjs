@@ -10,8 +10,15 @@ import {
   createArticleSchema,
   createBannerSchema,
   createCategorySchema,
+  createClassifiedBusinessSchema,
   newsletterSchema,
 } from "../src/domain/validation/schemas.ts";
+import {
+  buildGoogleMapsEmbedUrl,
+  buildGoogleMapsLink,
+  buildInstagramLink,
+  buildWhatsAppLink,
+} from "../src/domain/entities/classified-business.ts";
 import { getContrastTextColor } from "../src/lib/palette.ts";
 import {
   buildCompressedFileName,
@@ -197,5 +204,48 @@ test("article media helpers compose, split and parse multi-photo news content", 
     "https://cdn.focobahia.com.br/gallery/foto-2.webp",
   ]);
   assert.equal(estimateReadingTime(composed), 1);
+});
+
+test("classified business helpers build Maps, WhatsApp and Instagram links", () => {
+  const loc = {
+    address: "Rua das Laranjeiras, 145",
+    neighborhood: "Pelourinho",
+    city: "Salvador",
+    state: "BA",
+    zipCode: "40026-230",
+    mapsUrl: "",
+    latitude: null,
+    longitude: null,
+  };
+  assert.match(buildGoogleMapsLink(loc), /google\.com\/maps\/search/);
+  assert.match(buildGoogleMapsEmbedUrl(loc), /maps\.google\.com\/maps\?q=/);
+  assert.equal(
+    buildWhatsAppLink("(71) 99999-0001"),
+    "https://wa.me/5571999990001"
+  );
+  assert.equal(
+    buildInstagramLink("@focobahia"),
+    "https://instagram.com/focobahia"
+  );
+
+  const validBiz = createClassifiedBusinessSchema.safeParse({
+    name: "Empório Dendê",
+    segment: "Gastronomia",
+    description: "Culinária baiana autoral e cestas regionais em Salvador.",
+    bannerImage: "/images/news/cultura-salvador.jpg",
+    galleryImages: ["/images/news/bahia-ferry.jpg"],
+    products: [
+      {
+        id: "p-1",
+        name: "Moqueca Baiana",
+        price: "R$ 138,00",
+        description: "Serve duas pessoas.",
+        imageUrl: "/images/news/cultura-salvador.jpg",
+      },
+    ],
+    location: loc,
+    whatsapp: "71999990001",
+  });
+  assert.equal(validBiz.success, true);
 });
 

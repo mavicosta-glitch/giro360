@@ -137,6 +137,117 @@ export const updateBannerSchema = createBannerSchema.partial().extend({
   id: z.string().trim().min(1, "ID do banner é obrigatório."),
 });
 
+const optionalImagePathOrUrlSchema = z
+  .string()
+  .trim()
+  .optional()
+  .default("")
+  .refine(
+    (val) =>
+      val === "" ||
+      val.startsWith("/") ||
+      val.startsWith("https://") ||
+      val.startsWith("http://") ||
+      val.startsWith("data:image/"),
+    "Informe uma URL válida (https://...) ou caminho local (/images/...)."
+  );
+
+const optionalHttpUrlSchema = z
+  .string()
+  .trim()
+  .optional()
+  .default("")
+  .refine(
+    (val) =>
+      val === "" ||
+      val.startsWith("https://") ||
+      val.startsWith("http://"),
+    "O link deve iniciar com https:// ou http://."
+  );
+
+export const businessProductSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  name: z
+    .string()
+    .trim()
+    .min(2, "O nome do produto deve ter pelo menos 2 caracteres.")
+    .max(120, "O nome do produto deve ter no máximo 120 caracteres."),
+  price: z.string().trim().max(60).optional().default(""),
+  description: z.string().trim().max(400).optional().default(""),
+  imageUrl: optionalImagePathOrUrlSchema,
+});
+
+export const businessLocationSchema = z.object({
+  address: z
+    .string()
+    .trim()
+    .min(3, "Informe o endereço da empresa.")
+    .max(200),
+  neighborhood: z.string().trim().max(100).optional().default(""),
+  city: z.string().trim().min(2, "Informe a cidade.").max(100),
+  state: z.string().trim().min(2).max(20).optional().default("BA"),
+  zipCode: z.string().trim().max(20).optional().default(""),
+  mapsUrl: optionalHttpUrlSchema,
+  latitude: z
+    .union([z.coerce.number().min(-90).max(90), z.null(), z.literal("")])
+    .optional()
+    .transform((val) => (val === "" || val === undefined ? null : val)),
+  longitude: z
+    .union([z.coerce.number().min(-180).max(180), z.null(), z.literal("")])
+    .optional()
+    .transform((val) => (val === "" || val === undefined ? null : val)),
+});
+
+export const createClassifiedBusinessSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "O nome da empresa deve ter pelo menos 2 caracteres.")
+    .max(120, "O nome da empresa deve ter no máximo 120 caracteres."),
+  slug: z
+    .string()
+    .trim()
+    .max(150, "O slug deve ter no máximo 150 caracteres.")
+    .optional(),
+  segment: z
+    .string()
+    .trim()
+    .min(2, "Informe o segmento/categoria da empresa.")
+    .max(60),
+  tagline: z.string().trim().max(180).optional().default(""),
+  description: z
+    .string()
+    .trim()
+    .min(10, "A descrição da empresa deve ter pelo menos 10 caracteres.")
+    .max(3000),
+  bannerImage: imagePathOrUrlSchema,
+  logoImage: optionalImagePathOrUrlSchema,
+  galleryImages: z
+    .array(imagePathOrUrlSchema)
+    .max(20, "Máximo de 20 fotos na galeria da empresa.")
+    .optional()
+    .default([]),
+  products: z
+    .array(businessProductSchema)
+    .max(40, "Máximo de 40 produtos por empresa.")
+    .optional()
+    .default([]),
+  location: businessLocationSchema,
+  phone: z.string().trim().max(40).optional().default(""),
+  whatsapp: z.string().trim().max(120).optional().default(""),
+  website: optionalHttpUrlSchema,
+  instagram: z.string().trim().max(120).optional().default(""),
+  openingHours: z.string().trim().max(140).optional().default(""),
+  isFeatured: z.boolean().optional().default(false),
+  isActive: z.boolean().optional().default(true),
+  displayOrder: z.coerce.number().int().min(0).max(999).optional().default(0),
+});
+
+export const updateClassifiedBusinessSchema =
+  createClassifiedBusinessSchema.partial().extend({
+    id: z.string().trim().min(1, "ID da empresa é obrigatório."),
+  });
+
 export const newsletterSchema = z.object({
   email: z
     .string()
@@ -160,6 +271,12 @@ export type CreateArticleInput = z.infer<typeof createArticleSchema>;
 export type UpdateArticleInput = z.infer<typeof updateArticleSchema>;
 export type CreateBannerInput = z.infer<typeof createBannerSchema>;
 export type UpdateBannerInput = z.infer<typeof updateBannerSchema>;
+export type CreateClassifiedBusinessInput = z.infer<
+  typeof createClassifiedBusinessSchema
+>;
+export type UpdateClassifiedBusinessInput = z.infer<
+  typeof updateClassifiedBusinessSchema
+>;
 export type NewsletterInput = z.infer<typeof newsletterSchema>;
 export type AdminAuthInput = z.infer<typeof adminAuthSchema>;
 

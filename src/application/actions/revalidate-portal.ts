@@ -5,6 +5,7 @@ export function revalidatePortalCache(extraPaths: string[] = []): void {
   revalidatePath("/", "page");
   revalidatePath("/admin", "page");
   revalidatePath("/busca", "page");
+  revalidatePath("/classificados", "page");
   revalidatePath("/sitemap.xml");
   for (const path of extraPaths) {
     revalidatePath(path);

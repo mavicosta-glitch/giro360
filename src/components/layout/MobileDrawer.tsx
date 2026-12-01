@@ -3,7 +3,14 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Home, LayoutDashboard, Search, X, ChevronRight } from "lucide-react";
+import {
+  ChevronRight,
+  Home,
+  LayoutDashboard,
+  Search,
+  Store,
+  X,
+} from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 
 export interface MenuCategoryItem {
@@ -134,6 +141,19 @@ export function MobileDrawer({
                 <span className="flex items-center gap-2.5">
                   <Home className="h-4 w-4" aria-hidden="true" />
                   HOME
+                </span>
+                <ChevronRight className="h-4 w-4 opacity-70" aria-hidden="true" />
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/classificados"
+                onClick={onClose}
+                className="flex items-center justify-between rounded-lg border border-[#D6A843]/40 bg-[#D6A843]/15 px-3 py-2.5 text-sm font-extrabold text-[#123B50] transition-colors hover:bg-[#D6A843]"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Store className="h-4 w-4 text-[#123B50]" aria-hidden="true" />
+                  CLASSIFICADOS
                 </span>
                 <ChevronRight className="h-4 w-4 opacity-70" aria-hidden="true" />
               </Link>

@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Menu,
   Search,
+  Store,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
@@ -72,6 +73,7 @@ export function Header({ categories }: HeaderProps) {
     : undefined;
 
   const isHome = pathname === "/";
+  const isClassifieds = pathname.startsWith("/classificados");
 
   const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -106,8 +108,22 @@ export function Header({ categories }: HeaderProps) {
           <BrandLogo />
         </div>
 
-        {/* Direita: Busca + Painel Admin */}
+        {/* Direita: Classificados + Busca + Painel Admin */}
         <div className="flex flex-1 items-center justify-end gap-2">
+          <Link
+            href="/classificados"
+            aria-current={isClassifieds ? "page" : undefined}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-extrabold transition-colors ${
+              isClassifieds
+                ? "border-[#D6A843] bg-[#D6A843] text-[#123B50]"
+                : "border-[#D6A843]/70 bg-[#D6A843]/15 text-[#123B50] hover:bg-[#D6A843] hover:text-[#123B50]"
+            }`}
+            aria-label="Acessar página de Classificados"
+          >
+            <Store className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Classificados</span>
+          </Link>
+
           <button
             type="button"
             onClick={() => setSearchOpen((prev) => !prev)}
