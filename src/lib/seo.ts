@@ -1,4 +1,5 @@
 import type { Article } from "@/domain/entities/article";
+import { extractArticleImageUrls } from "@/lib/article-media";
 
 const resolvedSiteUrl = (
   process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
@@ -78,9 +79,15 @@ export function buildWebSiteJsonLd() {
  */
 export function buildNewsArticleJsonLd(article: Article) {
   const articleUrl = `${SITE_CONFIG.url}/noticia/${article.slug}`;
-  const imageUrl = article.coverImage.startsWith("http")
-    ? article.coverImage
-    : `${SITE_CONFIG.url}${article.coverImage}`;
+  const toAbsoluteUrl = (rawUrl: string) =>
+    rawUrl.startsWith("http") ? rawUrl : `${SITE_CONFIG.url}${rawUrl}`;
+
+  const images = Array.from(
+    new Set([
+      toAbsoluteUrl(article.coverImage),
+      ...extractArticleImageUrls(article.content).map(toAbsoluteUrl),
+    ])
+  );
 
   return {
     "@context": "https://schema.org",
@@ -91,7 +98,7 @@ export function buildNewsArticleJsonLd(article: Article) {
     },
     headline: article.title,
     description: article.subtitle,
-    image: [imageUrl],
+    image: images,
     datePublished: article.publishedAt,
     dateModified: article.updatedAt,
     inLanguage: SITE_CONFIG.language,

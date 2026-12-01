@@ -52,7 +52,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const filename = `covers/news-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
+    const rawFolder = formData.get("folder");
+    const folder = rawFolder === "gallery" ? "gallery" : "covers";
+
+    const filename = `${folder}/news-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
     const buffer = Buffer.from(await file.arrayBuffer());
 
     const supabase = createSupabaseAdminClient(session.accessToken);
@@ -81,7 +84,12 @@ export async function POST(request: NextRequest) {
     } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(filename);
 
     return NextResponse.json(
-      { url: publicUrl, filename },
+      {
+        url: publicUrl,
+        filename,
+        sizeBytes: buffer.byteLength,
+        contentType: file.type,
+      },
       { status: 201 }
     );
   } catch (error) {

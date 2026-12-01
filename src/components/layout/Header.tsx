@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Menu, Search, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  LayoutDashboard,
+  Menu,
+  Search,
+  X,
+} from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import {
   MobileDrawer,
@@ -23,8 +30,42 @@ export function Header({ categories }: HeaderProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const navListRef = useRef<HTMLUListElement>(null);
   const pathname = usePathname();
   const router = useRouter();
+
+  const updateNavScrollButtons = useCallback(() => {
+    const el = navListRef.current;
+    if (!el) return;
+    const maxScrollLeft = el.scrollWidth - el.clientWidth;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(maxScrollLeft > 4 && el.scrollLeft < maxScrollLeft - 4);
+  }, []);
+
+  useEffect(() => {
+    const el = navListRef.current;
+    if (!el) return;
+
+    const frameId = window.requestAnimationFrame(updateNavScrollButtons);
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(updateNavScrollButtons)
+        : null;
+    resizeObserver?.observe(el);
+    window.addEventListener("resize", updateNavScrollButtons);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", updateNavScrollButtons);
+    };
+  }, [updateNavScrollButtons]);
+
+  const scrollNavBy = (delta: number) => {
+    navListRef.current?.scrollBy({ left: delta, behavior: "smooth" });
+  };
 
   const activeCategorySlug = pathname.startsWith("/categoria/")
     ? pathname.replace("/categoria/", "").split("/")[0]
@@ -129,13 +170,28 @@ export function Header({ categories }: HeaderProps) {
         aria-label="Editorias principais"
         className="w-full bg-[#123B50] text-white border-b-2 border-[#D6A843]"
       >
-        <div className="mx-auto max-w-[1200px] px-2 sm:px-4">
-          <ul className="no-scrollbar flex items-center gap-0.5 overflow-x-auto py-0.5">
+        <div className="relative mx-auto max-w-[1200px] px-2 sm:px-4">
+          {canScrollLeft && (
+            <button
+              type="button"
+              onClick={() => scrollNavBy(-180)}
+              aria-label="Rolar editorias para a esquerda"
+              className="absolute left-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-r from-[#123B50] via-[#123B50]/95 to-transparent pl-1 pr-3 text-[#D6A843] md:hidden"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+
+          <ul
+            ref={navListRef}
+            onScroll={updateNavScrollButtons}
+            className="no-scrollbar flex w-full items-center gap-0.5 overflow-x-auto py-0.5 md:flex-wrap md:justify-center md:overflow-visible"
+          >
             <li className="shrink-0">
               <Link
                 href="/"
                 aria-current={isHome ? "page" : undefined}
-                className={`block whitespace-nowrap px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                className={`block whitespace-nowrap px-2.5 py-2.5 text-[11px] font-bold uppercase tracking-[0.03em] transition-colors md:px-2 ${
                   isHome
                     ? "bg-[#D6A843] text-[#123B50] font-extrabold"
                     : "text-white/95 hover:bg-[#263746] hover:text-[#D6A843]"
@@ -151,7 +207,7 @@ export function Header({ categories }: HeaderProps) {
                   <Link
                     href={`/categoria/${cat.slug}`}
                     aria-current={isActive ? "page" : undefined}
-                    className={`block whitespace-nowrap px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                    className={`block whitespace-nowrap px-2.5 py-2.5 text-[11px] font-bold uppercase tracking-[0.03em] transition-colors md:px-2 ${
                       isActive
                         ? "bg-[#D6A843] text-[#123B50] font-extrabold"
                         : "text-white/95 hover:bg-[#263746] hover:text-[#D6A843]"
@@ -163,6 +219,17 @@ export function Header({ categories }: HeaderProps) {
               );
             })}
           </ul>
+
+          {canScrollRight && (
+            <button
+              type="button"
+              onClick={() => scrollNavBy(180)}
+              aria-label="Rolar editorias para a direita"
+              className="absolute right-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-l from-[#123B50] via-[#123B50]/95 to-transparent pl-3 pr-1 text-[#D6A843] md:hidden"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </nav>
 

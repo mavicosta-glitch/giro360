@@ -12,6 +12,10 @@ import { ShareButtons } from "@/components/portal/ShareButtons";
 import { SidebarWidgets } from "@/components/portal/SidebarWidgets";
 import { getContrastTextColor } from "@/lib/palette";
 import {
+  parseArticleBlocks,
+  type ArticleImageBlock,
+} from "@/lib/article-media";
+import {
   formatNumberPtBr,
   formatPtBrDateTime,
 } from "@/lib/formatters";
@@ -88,10 +92,35 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
     { name: article.title, path: `/noticia/${article.slug}` },
   ]);
 
-  const paragraphs = article.content
-    .split(/\n\n+/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const contentBlocks = parseArticleBlocks(article.content);
+  const renderedSections: Array<
+    | { type: "paragraph"; text: string }
+    | { type: "image"; image: ArticleImageBlock }
+    | { type: "gallery"; images: ArticleImageBlock[] }
+  > = [];
+
+  for (let i = 0; i < contentBlocks.length; i += 1) {
+    const block = contentBlocks[i];
+    if (block.type === "paragraph") {
+      renderedSections.push(block);
+      continue;
+    }
+
+    const consecutiveImages: ArticleImageBlock[] = [block];
+    while (
+      i + 1 < contentBlocks.length &&
+      contentBlocks[i + 1].type === "image"
+    ) {
+      i += 1;
+      consecutiveImages.push(contentBlocks[i] as ArticleImageBlock);
+    }
+
+    if (consecutiveImages.length === 1) {
+      renderedSections.push({ type: "image", image: consecutiveImages[0] });
+    } else {
+      renderedSections.push({ type: "gallery", images: consecutiveImages });
+    }
+  }
 
   return (
     <>
@@ -201,9 +230,72 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
               {/* Corpo Editorial */}
               <div className="space-y-5 text-base leading-8 text-[#263746] sm:text-[1.0625rem]">
-                {paragraphs.map((paragraph, index) => (
-                  <p key={index}>{paragraph}</p>
-                ))}
+                {renderedSections.map((section, index) => {
+                  if (section.type === "paragraph") {
+                    return <p key={index}>{section.text}</p>;
+                  }
+
+                  if (section.type === "image") {
+                    return (
+                      <figure key={index} className="my-6">
+                        <div className="relative aspect-[16/9] w-full overflow-hidden rounded-sm bg-[#EAF0F2]">
+                          <Image
+                            src={section.image.url}
+                            alt={
+                              section.image.caption ||
+                              `${article.title} — imagem complementar`
+                            }
+                            fill
+                            loading="lazy"
+                            sizes="(max-width: 1024px) 100vw, 780px"
+                            className="object-cover"
+                          />
+                        </div>
+                        {section.image.caption && (
+                          <figcaption className="mt-2 text-xs text-[#263746]/70">
+                            {section.image.caption}
+                          </figcaption>
+                        )}
+                      </figure>
+                    );
+                  }
+
+                  return (
+                    <section
+                      key={index}
+                      aria-label="Galeria de fotos da matéria"
+                      className="my-6 space-y-3"
+                    >
+                      <h2 className="border-l-4 border-[#D6A843] pl-2.5 font-display text-sm font-black uppercase tracking-wider text-[#123B50]">
+                        Galeria de Fotos
+                      </h2>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        {section.images.map((img, imgIndex) => (
+                          <figure key={`${img.url}-${imgIndex}`}>
+                            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-sm bg-[#EAF0F2]">
+                              <Image
+                                src={img.url}
+                                alt={
+                                  img.caption ||
+                                  `${article.title} — foto ${imgIndex + 1}`
+                                }
+                                fill
+                                loading="lazy"
+                                sizes="(max-width: 640px) 100vw, 380px"
+                                className="object-cover"
+                              />
+                            </div>
+                            {img.caption && (
+                              <figcaption className="mt-1.5 text-xs text-[#263746]/70">
+                                {img.caption}
+                              </figcaption>
+                            )}
+                          </figure>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
               </div>
 
               {/* Tags SEO */}

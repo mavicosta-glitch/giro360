@@ -13,6 +13,18 @@ import {
   newsletterSchema,
 } from "../src/domain/validation/schemas.ts";
 import { getContrastTextColor } from "../src/lib/palette.ts";
+import {
+  buildCompressedFileName,
+  calculateScaledDimensions,
+  computeSavingsPercent,
+  formatFileSize,
+} from "../src/lib/image-compressor.ts";
+import {
+  composeArticleContent,
+  extractArticleImageUrls,
+  parseArticleBlocks,
+  splitBodyAndGallery,
+} from "../src/lib/article-media.ts";
 
 test("slugify removes accents, punctuation and normalizes whitespace", () => {
   assert.equal(
@@ -136,5 +148,54 @@ test("getContrastTextColor returns readable ink for dark and gold backgrounds", 
   assert.equal(getContrastTextColor("#D6A843"), "#123B50");
   assert.equal(getContrastTextColor("#EAF0F2"), "#123B50");
   assert.equal(getContrastTextColor("invalid"), "#FFFFFF");
+});
+
+test("image compressor helpers format MB/KB sizes, scale proportionally and compute savings", () => {
+  assert.equal(formatFileSize(512), "512 B");
+  assert.equal(formatFileSize(150 * 1024), "150 KB");
+  assert.equal(formatFileSize(4.5 * 1024 * 1024), "4,50 MB");
+
+  assert.deepEqual(calculateScaledDimensions(4000, 3000, 1600, 1200), {
+    width: 1600,
+    height: 1200,
+  });
+  assert.deepEqual(calculateScaledDimensions(800, 600, 1600, 1200), {
+    width: 800,
+    height: 600,
+  });
+
+  assert.equal(
+    buildCompressedFileName("Foto Evento Salvador 2026.PNG", "image/webp"),
+    "Foto-Evento-Salvador-2026.webp"
+  );
+  assert.equal(
+    buildCompressedFileName("imagem.heic", "image/jpeg"),
+    "imagem.jpg"
+  );
+
+  assert.equal(computeSavingsPercent(5 * 1024 * 1024, 150 * 1024), 97);
+  assert.equal(computeSavingsPercent(100 * 1024, 120 * 1024), 0);
+});
+
+test("article media helpers compose, split and parse multi-photo news content", () => {
+  const composed = composeArticleContent("Primeiro parágrafo.\n\nSegundo parágrafo.", [
+    { url: "https://cdn.focobahia.com.br/gallery/foto-1.webp", caption: "Vista aérea [Salvador]" },
+    { url: "https://cdn.focobahia.com.br/gallery/foto-2.webp", caption: "" },
+  ]);
+
+  const blocks = parseArticleBlocks(composed);
+  assert.equal(blocks.length, 4);
+  assert.equal(blocks[0].type, "paragraph");
+  assert.equal(blocks[2].type, "image");
+  assert.equal(blocks[2].caption, "Vista aérea Salvador");
+
+  const { bodyText, gallery } = splitBodyAndGallery(composed);
+  assert.equal(bodyText, "Primeiro parágrafo.\n\nSegundo parágrafo.");
+  assert.equal(gallery.length, 2);
+  assert.deepEqual(extractArticleImageUrls(composed), [
+    "https://cdn.focobahia.com.br/gallery/foto-1.webp",
+    "https://cdn.focobahia.com.br/gallery/foto-2.webp",
+  ]);
+  assert.equal(estimateReadingTime(composed), 1);
 });
 

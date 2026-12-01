@@ -15,7 +15,10 @@ export function slugify(input: string): string {
 }
 
 export function estimateReadingTime(content: string): number {
-  const plain = content.replace(/<[^>]*>/g, " ").trim();
+  const plain = content
+    .replace(/!\[[^\]]*\]\([^)\s]+\)/g, " ")
+    .replace(/<[^>]*>/g, " ")
+    .trim();
   if (!plain) return 1;
   const wordCount = plain.split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.ceil(wordCount / 200));

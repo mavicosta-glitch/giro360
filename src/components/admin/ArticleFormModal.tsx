@@ -1,12 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { ImagePlus, Loader2, Sparkles, Upload, X } from "lucide-react";
+import {
+  CheckCircle2,
+  ImagePlus,
+  Images,
+  Loader2,
+  Sparkles,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import type { Article, ArticleStatus } from "@/domain/entities/article";
 import type { Category } from "@/domain/entities/category";
 import type { CreateArticleInput } from "@/domain/validation/schemas";
+import {
+  composeArticleContent,
+  splitBodyAndGallery,
+} from "@/lib/article-media";
 import { estimateReadingTime, slugify } from "@/lib/formatters";
+import {
+  compressImagesToKb,
+  compressImageToKb,
+  computeSavingsPercent,
+  formatFileSize,
+} from "@/lib/image-compressor";
 
 const GALLERY_PRESETS = [
   { label: "Esportes / Estádio", url: "/images/news/hero-esportes.jpg" },
@@ -19,6 +38,26 @@ const GALLERY_PRESETS = [
   { label: "Segurança / Polícia", url: "/images/news/policia-bahia.jpg" },
 ];
 
+interface PendingCoverDraft {
+  file: File;
+  previewUrl: string;
+  originalBytes: number;
+  compressedBytes: number;
+  savingsPercent: number;
+  mimeType: string;
+}
+
+interface GalleryDraftItem {
+  id: string;
+  caption: string;
+  uploadedUrl?: string;
+  previewUrl: string;
+  pendingFile?: File;
+  originalBytes?: number;
+  compressedBytes?: number;
+  savingsPercent?: number;
+}
+
 interface ArticleFormModalProps {
   article?: Article | null;
   categories: Category[];
@@ -26,6 +65,33 @@ interface ArticleFormModalProps {
   errorMessage?: string | null;
   onClose: () => void;
   onSave: (payload: CreateArticleInput & { id?: string }) => Promise<void>;
+}
+
+async function uploadCompressedImage(
+  file: File,
+  folder: "covers" | "gallery"
+): Promise<{ url: string; sizeBytes: number }> {
+  // Garantia adicional de que o arquivo enviado esteja sempre em KB (< 1 MB)
+  const fileToSend =
+    file.size >= 1024 * 1024 ? (await compressImageToKb(file)).file : file;
+
+  const formData = new FormData();
+  formData.append("file", fileToSend);
+  formData.append("folder", folder);
+
+  const res = await fetch("/api/upload", {
+    method: "POST",
+    body: formData,
+  });
+  const json = (await res.json()) as {
+    url?: string;
+    sizeBytes?: number;
+    error?: string;
+  };
+  if (!res.ok || !json.url) {
+    throw new Error(json.error ?? "Não foi possível enviar a imagem.");
+  }
+  return { url: json.url, sizeBytes: json.sizeBytes ?? fileToSend.size };
 }
 
 export function ArticleFormModal({
@@ -38,10 +104,15 @@ export function ArticleFormModal({
 }: ArticleFormModalProps) {
   const isEditing = Boolean(article);
 
+  const initialMedia = useMemo(
+    () => splitBodyAndGallery(article?.content ?? ""),
+    [article?.content]
+  );
+
   const [title, setTitle] = useState(article?.title ?? "");
   const [slug, setSlug] = useState(article?.slug ?? "");
   const [subtitle, setSubtitle] = useState(article?.subtitle ?? "");
-  const [content, setContent] = useState(article?.content ?? "");
+  const [content, setContent] = useState(initialMedia.bodyText);
   const [categoryId, setCategoryId] = useState(
     article?.categoryId ?? categories[0]?.id ?? ""
   );
@@ -64,52 +135,242 @@ export function ArticleFormModal({
   const [isFeatured, setIsFeatured] = useState(article?.isFeatured ?? false);
   const [tagsRaw, setTagsRaw] = useState(article?.tags.join(", ") ?? "");
 
-  const [uploading, setUploading] = useState(false);
+  const [pendingCover, setPendingCover] = useState<PendingCoverDraft | null>(
+    null
+  );
+  const [galleryPhotos, setGalleryPhotos] = useState<GalleryDraftItem[]>(() =>
+    initialMedia.gallery.map((photo, idx) => ({
+      id: `existing-${idx}-${photo.url}`,
+      caption: photo.caption,
+      uploadedUrl: photo.url,
+      previewUrl: photo.url,
+    }))
+  );
+
+  const [compressingCover, setCompressingCover] = useState(false);
+  const [compressingGallery, setCompressingGallery] = useState(false);
+  const [uploadingOnSubmit, setUploadingOnSubmit] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const objectUrlsRef = useRef<Set<string>>(new Set());
+
+  const registerObjectUrl = (blob: Blob) => {
+    const url = URL.createObjectURL(blob);
+    objectUrlsRef.current.add(url);
+    return url;
+  };
+
+  const revokeObjectUrl = (url?: string) => {
+    if (!url || !url.startsWith("blob:")) return;
+    URL.revokeObjectURL(url);
+    objectUrlsRef.current.delete(url);
+  };
+
+  useEffect(() => {
+    const urls = objectUrlsRef.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
 
   const previewSlug = slug.trim() ? slugify(slug) : slugify(title);
   const readingTime = estimateReadingTime(content);
+  const displayedCoverPreview = pendingCover?.previewUrl || coverImage;
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const galleryStats = useMemo(() => {
+    const compressedItems = galleryPhotos.filter(
+      (item) =>
+        typeof item.originalBytes === "number" &&
+        typeof item.compressedBytes === "number"
+    );
+    if (compressedItems.length === 0) return null;
+
+    const totalOriginal = compressedItems.reduce(
+      (sum, item) => sum + (item.originalBytes ?? 0),
+      0
+    );
+    const totalCompressed = compressedItems.reduce(
+      (sum, item) => sum + (item.compressedBytes ?? 0),
+      0
+    );
+    return {
+      count: compressedItems.length,
+      totalOriginal,
+      totalCompressed,
+      savingsPercent: computeSavingsPercent(totalOriginal, totalCompressed),
+    };
+  }, [galleryPhotos]);
+
+  const handleCoverFileSelect = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
-    setUploading(true);
+    setCompressingCover(true);
     setUploadError(null);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
+      const compressed = await compressImageToKb(file);
+      const previewUrl = registerObjectUrl(compressed.file);
+      setPendingCover((prev) => {
+        if (prev) revokeObjectUrl(prev.previewUrl);
+        return {
+          file: compressed.file,
+          previewUrl,
+          originalBytes: compressed.originalBytes,
+          compressedBytes: compressed.compressedBytes,
+          savingsPercent: compressed.savingsPercent,
+          mimeType: compressed.mimeType,
+        };
       });
-      const json = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !json.url) {
-        setUploadError(json.error ?? "Não foi possível enviar a imagem.");
-        return;
-      }
-      setCoverImage(json.url);
-    } catch {
-      setUploadError("Erro de rede ao enviar a imagem.");
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível comprimir a foto de capa."
+      );
     } finally {
-      setUploading(false);
+      setCompressingCover(false);
     }
+  };
+
+  const handleRemovePendingCover = () => {
+    setPendingCover((prev) => {
+      if (prev) revokeObjectUrl(prev.previewUrl);
+      return null;
+    });
+  };
+
+  const handleGalleryFilesSelect = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    setCompressingGallery(true);
+    setUploadError(null);
+    try {
+      const compressedList = await compressImagesToKb(files);
+      const newItems: GalleryDraftItem[] = compressedList.map((item, idx) => ({
+        id: `gallery-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+        caption: "",
+        previewUrl: registerObjectUrl(item.file),
+        pendingFile: item.file,
+        originalBytes: item.originalBytes,
+        compressedBytes: item.compressedBytes,
+        savingsPercent: item.savingsPercent,
+      }));
+      setGalleryPhotos((prev) => [...prev, ...newItems]);
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível comprimir uma ou mais fotos da galeria."
+      );
+    } finally {
+      setCompressingGallery(false);
+    }
+  };
+
+  const handleUpdateGalleryCaption = (id: string, caption: string) => {
+    setGalleryPhotos((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, caption } : item))
+    );
+  };
+
+  const handleRemoveGalleryPhoto = (id: string) => {
+    setGalleryPhotos((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target) revokeObjectUrl(target.previewUrl);
+      return prev.filter((item) => item.id !== id);
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setUploadError(null);
+
+    const hasPendingUploads =
+      Boolean(pendingCover) ||
+      galleryPhotos.some((photo) => Boolean(photo.pendingFile && !photo.uploadedUrl));
+
+    let finalCoverImage = coverImage;
+    let finalGallery = galleryPhotos;
+
+    if (hasPendingUploads) {
+      setUploadingOnSubmit(true);
+      try {
+        if (pendingCover) {
+          const uploadedCover = await uploadCompressedImage(
+            pendingCover.file,
+            "covers"
+          );
+          finalCoverImage = uploadedCover.url;
+          setCoverImage(uploadedCover.url);
+          revokeObjectUrl(pendingCover.previewUrl);
+          setPendingCover(null);
+        }
+
+        const updatedGallery = [...galleryPhotos];
+        for (let idx = 0; idx < updatedGallery.length; idx += 1) {
+          const item = updatedGallery[idx];
+          if (item.pendingFile && !item.uploadedUrl) {
+            const uploaded = await uploadCompressedImage(
+              item.pendingFile,
+              "gallery"
+            );
+            const oldPreview = item.previewUrl;
+            updatedGallery[idx] = {
+              ...item,
+              uploadedUrl: uploaded.url,
+              previewUrl: uploaded.url,
+              pendingFile: undefined,
+              compressedBytes: uploaded.sizeBytes,
+            };
+            setGalleryPhotos([...updatedGallery]);
+            revokeObjectUrl(oldPreview);
+          }
+        }
+        finalGallery = updatedGallery;
+      } catch (err) {
+        setUploadError(
+          err instanceof Error
+            ? err.message
+            : "Erro ao enviar as imagens comprimidas."
+        );
+        return;
+      } finally {
+        setUploadingOnSubmit(false);
+      }
+    }
+
     const tags = tagsRaw
       .split(",")
       .map((t) => t.trim())
       .filter(Boolean);
+
+    const finalContent = composeArticleContent(
+      content,
+      finalGallery
+        .filter((item): item is GalleryDraftItem & { uploadedUrl: string } =>
+          Boolean(item.uploadedUrl)
+        )
+        .map((item) => ({
+          url: item.uploadedUrl,
+          caption: item.caption,
+        }))
+    );
 
     await onSave({
       id: article?.id,
       title,
       slug: slug.trim() || undefined,
       subtitle,
-      content,
-      coverImage,
+      content: finalContent,
+      coverImage: finalCoverImage,
       coverAlt: coverAlt.trim() || title.trim(),
       imageCaption,
       categoryId,
@@ -122,6 +383,12 @@ export function ArticleFormModal({
       tags,
     });
   };
+
+  const isBusy =
+    isSubmitting ||
+    compressingCover ||
+    compressingGallery ||
+    uploadingOnSubmit;
 
   return (
     <div
@@ -141,7 +408,7 @@ export function ArticleFormModal({
               {isEditing ? "Editar Notícia" : "Nova Matéria Editorial"}
             </h2>
             <p className="text-xs text-white/80">
-              Preencha os campos com foco em SEO, acessibilidade e clareza jornalística.
+              Preencha os campos com foco em SEO, acessibilidade e compressão automática de fotos (MB → KB).
             </p>
           </div>
           <button
@@ -258,31 +525,84 @@ export function ArticleFormModal({
             </div>
           </div>
 
-          {/* Imagem de Capa + Upload + Presets */}
+          {/* Imagem de Capa + Compressão Automática + Presets */}
           <div className="rounded-md border border-[#123B50]/15 bg-[#EAF0F2] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#123B50]">
-                <ImagePlus className="h-4 w-4 text-[#D6A843]" aria-hidden="true" />
-                Imagem de Capa & Acessibilidade (SEO)
-              </span>
+              <div>
+                <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#123B50]">
+                  <ImagePlus
+                    className="h-4 w-4 text-[#D6A843]"
+                    aria-hidden="true"
+                  />
+                  Imagem de Capa & Compressão Automática (MB → KB)
+                </span>
+                <p className="mt-0.5 text-[11px] text-[#263746]/70">
+                  Fotos pesadas em MB são convertidas automaticamente para KB antes de publicar.
+                </p>
+              </div>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#123B50] bg-white px-3 py-1.5 text-xs font-bold text-[#123B50] transition hover:bg-[#123B50] hover:text-[#D6A843]">
-                {uploading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                {compressingCover ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
                 ) : (
                   <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span>{uploading ? "Enviando..." : "Enviar arquivo local"}</span>
+                <span>
+                  {compressingCover
+                    ? "Comprimindo para KB..."
+                    : "Anexar foto de capa"}
+                </span>
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/avif"
-                  onChange={handleFileUpload}
+                  accept="image/*"
+                  onChange={handleCoverFileSelect}
+                  disabled={compressingCover || uploadingOnSubmit}
                   className="sr-only"
                 />
               </label>
             </div>
 
+            {pendingCover && (
+              <div
+                role="status"
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#123B50]/20 bg-white px-3 py-2 text-xs"
+              >
+                <span className="flex items-center gap-1.5 font-semibold text-[#123B50]">
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-emerald-600"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Foto comprimida:{" "}
+                    <strong className="text-[#263746]">
+                      {formatFileSize(pendingCover.originalBytes)}
+                    </strong>{" "}
+                    →{" "}
+                    <strong className="text-emerald-700">
+                      {formatFileSize(pendingCover.compressedBytes)}
+                    </strong>
+                    {pendingCover.savingsPercent > 0
+                      ? ` (-${pendingCover.savingsPercent}%)`
+                      : ""}
+                    {" • "}
+                    {pendingCover.mimeType === "image/webp" ? "WebP" : "JPEG"}
+                    {" (será enviada em KB ao postar)"}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRemovePendingCover}
+                  className="text-[11px] font-bold text-red-700 hover:underline"
+                >
+                  Remover anexo
+                </button>
+              </div>
+            )}
+
             {uploadError && (
-              <p className="mt-2 text-xs font-semibold text-red-700">
+              <p role="alert" className="mt-2 text-xs font-semibold text-red-700">
                 {uploadError}
               </p>
             )}
@@ -294,15 +614,22 @@ export function ArticleFormModal({
                     htmlFor="article-cover-url"
                     className="block text-[11px] font-bold uppercase text-slate-600"
                   >
-                    URL ou Caminho da Imagem *
+                    URL ou Caminho da Imagem {pendingCover ? "(opcional com anexo)" : "*"}
                   </label>
                   <input
                     id="article-cover-url"
                     type="text"
-                    required
-                    value={coverImage}
-                    onChange={(e) => setCoverImage(e.target.value)}
-                    placeholder="https://... ou /images/news/..."
+                    required={!pendingCover}
+                    value={pendingCover ? "" : coverImage}
+                    onChange={(e) => {
+                      if (pendingCover) handleRemovePendingCover();
+                      setCoverImage(e.target.value);
+                    }}
+                    placeholder={
+                      pendingCover
+                        ? `Anexo pronto em KB (${formatFileSize(pendingCover.compressedBytes)}) — será enviado ao publicar`
+                        : "https://... ou /images/news/..."
+                    }
                     className="mt-1 w-full rounded-md border border-[#123B50]/20 bg-white px-3 py-2 text-xs text-[#263746] focus:border-[#123B50] focus:outline-none"
                   />
                 </div>
@@ -359,9 +686,9 @@ export function ArticleFormModal({
                   Pré-visualização
                 </p>
                 <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md border border-slate-300 bg-slate-200">
-                  {coverImage ? (
+                  {displayedCoverPreview ? (
                     <Image
-                      src={coverImage}
+                      src={displayedCoverPreview}
                       alt={coverAlt || "Pré-visualização da capa"}
                       fill
                       unoptimized
@@ -374,9 +701,12 @@ export function ArticleFormModal({
                     <button
                       key={preset.url}
                       type="button"
-                      onClick={() => setCoverImage(preset.url)}
+                      onClick={() => {
+                        if (pendingCover) handleRemovePendingCover();
+                        setCoverImage(preset.url);
+                      }}
                       className={`rounded border px-2 py-0.5 text-[10px] font-semibold transition ${
-                        coverImage === preset.url
+                        !pendingCover && coverImage === preset.url
                           ? "border-[#123B50] bg-[#123B50] text-[#D6A843]"
                           : "border-[#123B50]/20 bg-white text-[#263746] hover:bg-[#EAF0F2]"
                       }`}
@@ -387,6 +717,118 @@ export function ArticleFormModal({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Fotos Adicionais da Matéria (1 ou mais fotos comprimidas em KB) */}
+          <div className="rounded-md border border-[#123B50]/15 bg-[#EAF0F2]/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#123B50]">
+                  <Images
+                    className="h-4 w-4 text-[#D6A843]"
+                    aria-hidden="true"
+                  />
+                  Fotos Adicionais na Matéria ({galleryPhotos.length})
+                </span>
+                <p className="mt-0.5 text-[11px] text-[#263746]/70">
+                  Anexe 1 ou mais fotos extras. Todas são comprimidas de MB para KB automaticamente ao postar.
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#123B50] bg-white px-3 py-1.5 text-xs font-bold text-[#123B50] transition hover:bg-[#123B50] hover:text-[#D6A843]">
+                {compressingGallery ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {compressingGallery
+                    ? "Comprimindo fotos..."
+                    : "Anexar fotos extras"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleGalleryFilesSelect}
+                  disabled={compressingGallery || uploadingOnSubmit}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            {galleryStats && (
+              <div className="mt-3 flex items-center gap-1.5 rounded-md border border-[#123B50]/15 bg-white px-3 py-2 text-xs font-semibold text-[#123B50]">
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0 text-emerald-600"
+                  aria-hidden="true"
+                />
+                <span>
+                  {galleryStats.count}{" "}
+                  {galleryStats.count === 1
+                    ? "foto comprimida"
+                    : "fotos comprimidas"}
+                  :{" "}
+                  <strong className="text-[#263746]">
+                    {formatFileSize(galleryStats.totalOriginal)}
+                  </strong>{" "}
+                  →{" "}
+                  <strong className="text-emerald-700">
+                    {formatFileSize(galleryStats.totalCompressed)}
+                  </strong>
+                  {galleryStats.savingsPercent > 0
+                    ? ` (-${galleryStats.savingsPercent}% de peso)`
+                    : ""}
+                </span>
+              </div>
+            )}
+
+            {galleryPhotos.length > 0 && (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {galleryPhotos.map((photo, index) => (
+                  <div
+                    key={photo.id}
+                    className="overflow-hidden rounded-md border border-[#123B50]/15 bg-white p-2 shadow-2xs"
+                  >
+                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded bg-[#EAF0F2]">
+                      <Image
+                        src={photo.previewUrl}
+                        alt={photo.caption || `Foto adicional ${index + 1}`}
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveGalleryPhoto(photo.id)}
+                        aria-label={`Remover foto adicional ${index + 1}`}
+                        className="absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-red-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      {typeof photo.compressedBytes === "number" && (
+                        <span className="absolute bottom-1.5 left-1.5 rounded bg-[#123B50]/90 px-1.5 py-0.5 text-[10px] font-bold text-[#D6A843]">
+                          {typeof photo.originalBytes === "number"
+                            ? `${formatFileSize(photo.originalBytes)} → ${formatFileSize(photo.compressedBytes)}`
+                            : formatFileSize(photo.compressedBytes)}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={photo.caption}
+                      onChange={(e) =>
+                        handleUpdateGalleryCaption(photo.id, e.target.value)
+                      }
+                      placeholder={`Legenda da foto ${index + 1} (opcional)`}
+                      className="mt-2 w-full rounded border border-[#123B50]/20 px-2 py-1 text-[11px] text-[#263746] focus:border-[#123B50] focus:outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Conteúdo da Matéria */}
@@ -503,7 +945,7 @@ export function ArticleFormModal({
                     Manchete Principal (Hero)
                   </strong>
                   <span className="text-slate-500">
-                    Destaque máximo no bloco vermelho principal.
+                    Destaque máximo no bloco principal da capa.
                   </span>
                 </span>
               </label>
@@ -555,13 +997,17 @@ export function ArticleFormModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || uploading}
+              disabled={isBusy}
               className="inline-flex items-center gap-2 rounded-md bg-[#D6A843] px-5 py-2 text-sm font-bold text-[#123B50] shadow-xs transition hover:bg-[#C29534] disabled:opacity-60"
             >
-              {isSubmitting && (
+              {isBusy && (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               )}
-              {isEditing ? "Salvar Alterações" : "Publicar Matéria"}
+              {uploadingOnSubmit
+                ? "Enviando fotos em KB..."
+                : isEditing
+                  ? "Salvar Alterações"
+                  : "Publicar Matéria"}
             </button>
           </div>
         </form>
@@ -569,4 +1015,3 @@ export function ArticleFormModal({
     </div>
   );
 }
-
